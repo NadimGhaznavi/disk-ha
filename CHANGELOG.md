@@ -7,10 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Summary
+
+Developers can now review disk-ha and its web interface against pinned BMForge standards.
+
 ### Added
 
 - Pinned the four core BMForge development skills for disk-ha: project,
   constants, localization, and installation.
+- Pinned the BMForge HTTP server skill (0.5.1).
 
 ## [2.4.1] - 2026-10-28 @ 04:55
 
