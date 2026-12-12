@@ -29,6 +29,8 @@ class DDiskHA:
     SERVICE_GROUP: Final[str] = "diskha"
     USERADD: Final[str] = "/usr/sbin/useradd"
     GROUPADD: Final[str] = "/usr/sbin/groupadd"
+    USERDEL: Final[str] = "/usr/sbin/userdel"
+    GROUPDEL: Final[str] = "/usr/sbin/groupdel"
     NOLOGIN: Final[str] = "/usr/sbin/nologin"
     MARIADB: Final[str] = "/usr/bin/mariadb"
     DATABASE_USER: Final[str] = "diskha"
@@ -36,6 +38,7 @@ class DDiskHA:
     DATABASE_CONNECT_TIMEOUT: Final[int] = 5
     SMARTCTL: Final[str] = "/usr/sbin/smartctl"
     MSMTP: Final[str] = "/usr/bin/msmtp"
+    ROOT_MSMTP_CONFIG: Final[str] = "/root/.msmtprc"
     CRONTAB: Final[str] = "/usr/bin/crontab"
     HEALTH_CONFIG: Final[str] = CONFIG_DIR + "/health.json"
     HEALTH_RESULT: Final[str] = DATA_DIR + "/health.json"

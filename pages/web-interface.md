@@ -129,14 +129,13 @@ The page does not query the database yet.
 
 Upgrade validates and retains saved credentials. If the credential file is
 missing, installation generates a new password for the local application
-database account while preserving the database. Uninstall preserves both
-accounts, the Linux group, the database, credentials, and saved data.
+database account while preserving the database.
 
 ## Listener configuration
 
 `DDiskHA.CMDB_NETWORK` defines the `http` listener's defaults: `0.0.0.0:23300`.
 Installation creates `/opt/prod/diskha/conf/diskha.json` from those defaults
-only when missing. Reinstall, upgrade, and uninstall preserve an existing file.
+only when missing. Installing over an existing installation preserves this file.
 The root-only configuration is delivered to the service through `LoadCredential`.
 
 For example, to listen only on loopback:
@@ -173,9 +172,12 @@ systemctl status disk-ha-web.service
 journalctl -u disk-ha-web.service
 ```
 
-Remove the service and application with `sudo scripts/uninstall.sh`.
-Upgrade and removal preserve configuration, credentials, and saved data in
-`/opt/prod/diskha/conf/` and `/opt/prod/diskha/data/`.
+**Uninstall is a purge.** `sudo scripts/uninstall.sh` removes the installation
+directory and legacy alias, including configuration, logs, results and database
+credentials. It removes DiskHA's services, sudo rule, cron jobs, local MariaDB
+database and account, and Linux service user and group. The local MariaDB server
+must be reachable for database cleanup. Uninstall leaves `/root/.msmtprc`,
+the mirrored files, and shared system packages untouched.
 
 ## Run from a checkout
 

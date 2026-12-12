@@ -1,5 +1,8 @@
 # Development guidance
 
+Use the shared checkout at `/opt/dev/disk-ha` as the default working directory
+for this project. Work there directly unless the user requests a separate worktree.
+
 Read and follow [Coding Guidelines](pages/coding-guidelines.md) before making
 development changes in this repository. That document is the canonical guide
 for disk-ha's development style, documentation, verification, and release ownership.

@@ -34,13 +34,33 @@ class DatabaseProvisioning:
             # Client diagnostics may contain SQL or credentials; keep them out of output.
             raise ValueError(message) from None
 
-    def _create_local(self):
+    @staticmethod
+    def _local_names():
         database = dict(DDiskHA.CMDB_DATABASES)["DiskHA"]
         user = DDiskHA.DATABASE_USER
         if not all(re.fullmatch(r"[A-Za-z0-9_]+", value) for value in (database, user)):
             raise ValueError("Local database and account names must contain letters, digits, or underscores.")
         if user == "root" or database in {"mysql", "sys", "information_schema", "performance_schema"}:
             raise ValueError("Provisioning requires an application database and account.")
+        return database, user
+
+    def _admin_arguments(self):
+        arguments = ["--no-defaults", "--user=root", "--protocol=socket", "--skip-ssl",
+                     f"--connect-timeout={DDiskHA.DATABASE_CONNECT_TIMEOUT}",
+                     "--batch", "--skip-column-names"]
+        if self.admin_socket:
+            arguments.append("--socket=" + self.admin_socket)
+        return arguments
+
+    def remove(self):
+        self._require_root()
+        database, user = self._local_names()
+        sql = f"DROP DATABASE IF EXISTS `{database}`;\nDROP USER IF EXISTS '{user}'@'localhost';"
+        self._run(self._admin_arguments(), sql,
+                  "Could not remove the local DiskHA database and account. Check MariaDB and retry.")
+
+    def _create_local(self):
+        database, user = self._local_names()
         password = secrets.token_hex(32)
         digest = hashlib.sha1(hashlib.sha1(password.encode()).digest()).hexdigest().upper()
         sql = f"""
@@ -50,12 +70,7 @@ ALTER USER '{user}'@'localhost' IDENTIFIED VIA mysql_native_password USING '*{di
 GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, INDEX, REFERENCES ON `{database}`.* TO '{user}'@'localhost';
 SELECT @@socket;
 """
-        arguments = ["--no-defaults", "--user=root", "--protocol=socket", "--skip-ssl",
-                     f"--connect-timeout={DDiskHA.DATABASE_CONNECT_TIMEOUT}",
-                     "--batch", "--skip-column-names"]
-        if self.admin_socket:
-            arguments.append("--socket=" + self.admin_socket)
-        result = self._run(arguments, sql,
+        result = self._run(self._admin_arguments(), sql,
                            "Could not provision the local MariaDB database. Ensure MariaDB is running "
                            "and root can connect with mariadb --no-defaults --user=root --protocol=socket.")
         socket = result.stdout.strip()

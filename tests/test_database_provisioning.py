@@ -88,6 +88,15 @@ class ProvisioningTests(unittest.TestCase):
                       self.run.call_args_list[0].kwargs["input"])
         self.assertIn('database="diskha_inventory_test"', self.options[0])
 
+    def test_remove_targets_only_the_local_application_database_and_user(self):
+        self.existing()
+        self.provisioner.remove()
+        self.run.assert_called_once()
+        self.assertIn("--protocol=socket", self.run.call_args.args[0])
+        self.assertIn("--no-defaults", self.run.call_args.args[0])
+        self.assertEqual(self.run.call_args.kwargs["input"],
+                         "DROP DATABASE IF EXISTS `diskha`;\nDROP USER IF EXISTS 'diskha'@'localhost';")
+
     def test_existing_custom_credentials_are_retained_without_account_commands(self):
         before = self.existing()
         self.provisioner.provision()

@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Uninstall now purges DiskHA's installation, configuration, logs, local database,
+  database credentials and accounts, while leaving `/root/.msmtprc` and the monitored drives untouched.
+
 ### Summary
 
 Developers can now review disk-ha and its web interface against pinned BMForge standards.

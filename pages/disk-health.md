@@ -87,9 +87,8 @@ A plain-text alternative is included for mail clients that do not display HTML. 
 works with scheduling disabled and waits on the shared health-check lock.
 Delivery errors are saved with the latest health result; detailed reports and
 command failures are written to `data/health.log`.
-Upgrade and removal preserve configuration, results, and logs. Removal deletes
-the named cron entry, manual-check and email-report services, sudo permissions, and checker and
-schedule-helper executables.
+Upgrade preserves configuration, results, and logs. Uninstall deletes them along
+with the health jobs and services; it leaves `/root/.msmtprc` untouched.
 
 ## Troubleshooting
 

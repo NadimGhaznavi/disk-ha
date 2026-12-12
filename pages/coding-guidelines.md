@@ -131,10 +131,12 @@ synchronization. Application tables have not been implemented. See the
 for account permissions and credential delivery.
 
 Installation MUST deploy all required application modules and refresh readable
-CMDB metadata on upgrade. Uninstallation MUST remove deployed application code
-and CMDB metadata, and remove project-owned scheduling when it is implemented.
-Reinstallation and uninstallation MUST preserve configuration, saved data,
-and credentials. Configuration and credential files MUST have restrictive
+CMDB metadata on upgrade. Reinstallation over an existing installation and upgrades
+MUST preserve configuration, saved data, and credentials. Uninstallation MUST purge
+the installation directory and alias, services, sudo rule, marked cron entries,
+local application database and database account, and service user and group.
+It MUST leave `/root/.msmtprc`, monitored drives, and unrelated host resources
+untouched. Configuration and credential files MUST have restrictive
 permissions. Installation maintenance requires root; application privileges
 MUST be chosen for the implemented disk operations and documented explicitly.
 
@@ -164,7 +166,7 @@ temporary directories, partial rsync failure, and overlapping runs. Verify that
 a health alert does not disable an otherwise valid scheduled synchronization.
 
 Installer changes MUST verify deployed modules, readable CMDB metadata,
-permissions, upgrades, and preservation of configuration, data, and credentials.
+permissions, preservation on upgrade, and complete removal except for the external mail credentials.
 Verify installation and removal of project-owned scheduling when implemented.
 Release changes MUST use disposable repositories and a local remote, including
 interactive confirmation and version, codename, changelog, branch, and tag updates.

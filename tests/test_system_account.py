@@ -15,7 +15,24 @@ class AccountTests(unittest.TestCase):
     def setUp(self):
         self.account = SimpleNamespace(pw_uid=998, pw_gid=998, pw_shell=DDiskHA.NOLOGIN,
                                        pw_dir=DDiskHA.INSTALL_DIR)
-        self.group = SimpleNamespace(gr_gid=998)
+        self.group = SimpleNamespace(gr_gid=998, gr_mem=[])
+
+    def test_remove_dedicated_account_and_remaining_group_without_deleting_home(self):
+        with patch("os.geteuid", return_value=0), patch("grp.getgrnam", return_value=self.group), \
+                patch("pwd.getpwnam", return_value=self.account), patch("subprocess.run") as run:
+            SystemAccount.remove()
+        self.assertEqual([call.args[0] for call in run.call_args_list],
+                         [[DDiskHA.USERDEL, "diskha"], [DDiskHA.GROUPDEL, "diskha"]])
+
+    def test_remove_skips_absent_accounts_and_rejects_incompatible_accounts(self):
+        with patch("os.geteuid", return_value=0), patch("subprocess.run") as run:
+            with patch("grp.getgrnam", side_effect=KeyError), patch("pwd.getpwnam", side_effect=KeyError):
+                SystemAccount.remove()
+            self.account.pw_dir = "/root"
+            with patch("grp.getgrnam", return_value=self.group), patch("pwd.getpwnam", return_value=self.account):
+                with self.assertRaisesRegex(ValueError, "incompatible"):
+                    SystemAccount.remove()
+            run.assert_not_called()
 
     def test_missing_account_and_group_are_created_without_login_or_home_creation(self):
         with patch("os.geteuid", return_value=0), \

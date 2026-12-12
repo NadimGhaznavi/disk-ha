@@ -72,5 +72,5 @@ that transcript. The output page displays filenames as text and streams large lo
 
 Cron appends skipped-run reasons, completion messages, and command failures to
 `data/sync.log`. A failed sync exits with status 1; inspect this log if no new
-transcript appears. Upgrade and removal preserve configuration and saved logs.
-Uninstall removes disk-ha's sync cron entry, manual sync service, and executable.
+transcript appears. Upgrade preserves configuration and saved logs. Uninstall removes
+them and the sync job, service, and executable, not the contents of the mirrored drives.
