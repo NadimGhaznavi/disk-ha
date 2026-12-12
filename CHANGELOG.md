@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.4.2] - 2026-12-12 @ 17:45
+
 ### Changed
 
 - Uninstall now purges DiskHA's installation, configuration, logs, local database,
