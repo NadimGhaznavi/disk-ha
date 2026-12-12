@@ -1,6 +1,7 @@
-"""Install, restart, or remove disk-ha's Web UI; preserve configuration and data."""
+"""Install, upgrade, restart, or completely remove DiskHA."""
 
 import argparse
+from contextlib import ExitStack
 import fcntl
 import json
 import os
@@ -274,41 +275,69 @@ def install() -> None:
     print(f"Installed disk-ha {DDiskHA.VERSION} in {root}; configuration and data preserved.")
 
 
+def removal_paths() -> tuple[Path, Path | None]:
+    """Identify the real install directory and its optional legacy/canonical alias."""
+    root = Path(DDiskHA.INSTALL_DIR)
+    legacy = Path(DDiskHA.LEGACY_INSTALL_DIR)
+    alias = None
+    for path, other in ((root, legacy), (legacy, root)):
+        if path.is_symlink():
+            if path.parent / path.readlink() != other or other.is_symlink():
+                raise ValueError(f"Unexpected installation alias: {path}")
+            alias = path
+        elif path.exists() and not path.is_dir():
+            raise ValueError(f"Installation path is not a directory: {path}")
+    if alias is None and root.exists() and legacy.exists():
+        raise ValueError("Both installation directories exist; cannot identify a single installation.")
+    directory = legacy if alias == root or (alias is None and legacy.is_dir()) else root
+    if directory.exists():
+        physical_root = directory.resolve(strict=True)
+        mail_config = Path(DDiskHA.ROOT_MSMTP_CONFIG)
+        if mail_config.is_symlink() and mail_config.resolve().is_relative_to(physical_root):
+            raise ValueError("Move the target of /root/.msmtprc outside the installation before uninstalling.")
+        mounts = subprocess.run([DDiskHA.FINDMNT, "--json", "--list", "--output", "TARGET"],
+                                capture_output=True, text=True, check=True, timeout=30)
+        for mount in json.loads(mounts.stdout)["filesystems"]:
+            if Path(mount["target"]).is_relative_to(physical_root):
+                raise ValueError(f"Unmount {mount['target']} before removing DiskHA.")
+        if (directory / DDiskHA.CONFIG_SUBDIR).is_symlink():
+            raise ValueError("Installation configuration directory must not be a symlink.")
+    return directory, alias
+
+
 def uninstall() -> None:
-    root = installation_root()
-    configuration = root / DDiskHA.CONFIG_SUBDIR / "health.json"
-    if configuration.parent.exists():
-        with configuration.with_suffix(".lock").open("a") as stream:
-            fcntl.flock(stream, fcntl.LOCK_EX)
-            HealthSchedule.apply(root, None)
-        with (root / DDiskHA.CONFIG_SUBDIR / "sync.lock").open("a") as stream:
-            fcntl.flock(stream, fcntl.LOCK_EX)
-            SyncSchedule.apply(root, None)
+    root, alias = removal_paths()
     service = Path(DDiskHA.WEB_SERVICE_FILE)
     health_service = Path(DDiskHA.HEALTH_SERVICE_FILE)
     email_service = Path(DDiskHA.EMAIL_REPORT_SERVICE_FILE)
     sync_service = Path(DDiskHA.SYNC_SERVICE_FILE)
     reload_required = any(unit.exists() for unit in (service, health_service, email_service, sync_service))
+    if service.exists():
+        systemctl("disable", "--now", service.name)
+        service.unlink()
     for worker_service in (health_service, email_service, sync_service):
         if worker_service.exists():
             systemctl("stop", worker_service.name)
             worker_service.unlink()
     Path(DDiskHA.HEALTH_SUDOERS_FILE).unlink(missing_ok=True)
-    if service.exists():
-        systemctl("disable", "--now", service.name)
-        service.unlink()
     if reload_required:
         systemctl("daemon-reload")
-    (root / "bin/disk-ha-web").unlink(missing_ok=True)
-    (root / "bin/disk-ha-check").unlink(missing_ok=True)
-    (root / "bin/disk-ha-schedule").unlink(missing_ok=True)
-    (root / "bin/disk-ha-sync").unlink(missing_ok=True)
-    for name in ("diskha", "disk_ha"):
-        package = root / name
-        if package.exists():
-            shutil.rmtree(package)
-    print("Removed disk-ha's Web UI service, executable, Python package, and CMDB metadata; "
-          "accounts, database, configuration, credentials, and data preserved.")
+    with ExitStack() as locks:
+        configuration = root / DDiskHA.CONFIG_SUBDIR
+        for schedule in (HealthSchedule, SyncSchedule):
+            if configuration.is_dir():
+                lock_path = (configuration / schedule.CONFIG_NAME).with_suffix(".lock")
+                lock = locks.enter_context(lock_path.open("a"))
+                fcntl.flock(lock, fcntl.LOCK_EX)
+            schedule.apply(root, None)
+        DatabaseProvisioning().remove()
+        SystemAccount.remove()
+        if alias is not None:
+            alias.unlink()
+        if root.exists():
+            shutil.rmtree(root)
+    print("Removed DiskHA's installation, schedules, services, database and accounts. "
+          "/root/.msmtprc was not touched.")
 
 
 def main() -> int:

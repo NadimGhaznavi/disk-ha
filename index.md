@@ -55,6 +55,9 @@ sudo ./scripts/install.sh
 ```
 
 - The **DiskHA** software installs into `/opt/prod/diskha`.
+- To **permanently uninstall**, run `sudo scripts/uninstall.sh` from the checkout.
+  It deletes DiskHA's installation, saved data, database, and accounts, but leaves
+  the Gmail credentials in `/root/.msmtprc` and the contents of both drives untouched.
 
 ### DiskHA Linux Services
 

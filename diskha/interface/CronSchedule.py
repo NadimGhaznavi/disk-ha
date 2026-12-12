@@ -81,6 +81,10 @@ class CronSchedule:
 
     @classmethod
     def apply(cls, root: Path, configuration) -> None:
+        if configuration is None and not (root / DDiskHA.CONFIG_SUBDIR).exists():
+            # A partial installation can leave cron entries but no lock directory.
+            cls._apply(root, None)
+            return
         # Both schedules edit the same root crontab; serialize their read/write cycles.
         (root / DDiskHA.CONFIG_SUBDIR).mkdir(mode=0o700, exist_ok=True)
         with (root / DDiskHA.CONFIG_SUBDIR / "cron.lock").open("a") as stream:
