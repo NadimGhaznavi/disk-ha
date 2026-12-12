@@ -28,6 +28,10 @@ class InstallationTests(unittest.TestCase):
         self.addCleanup(temporary.cleanup)
         self.target = Path(temporary.name) / "prod"
         self.legacy = Path(temporary.name) / "disk-ha"
+        self.mail = Path(temporary.name) / ".msmtprc"
+        mail_path = patch.object(installer.DDiskHA, "ROOT_MSMTP_CONFIG", str(self.mail))
+        mail_path.start()
+        self.addCleanup(mail_path.stop)
         legacy_setting = patch.object(installer.DDiskHA, "LEGACY_INSTALL_DIR", str(self.legacy))
         legacy_setting.start()
         self.addCleanup(legacy_setting.stop)
@@ -56,6 +60,12 @@ class InstallationTests(unittest.TestCase):
                                         return_value=value)
             provisioning.start()
             self.addCleanup(provisioning.stop)
+        database_removal = patch.object(installer.DatabaseProvisioning, "remove")
+        self.remove_database = database_removal.start()
+        self.addCleanup(database_removal.stop)
+        account_removal = patch.object(installer.SystemAccount, "remove")
+        self.remove_account = account_removal.start()
+        self.addCleanup(account_removal.stop)
         service = patch.object(installer.DDiskHA, "WEB_SERVICE_FILE",
                                str(Path(temporary.name) / "disk-ha-web.service"))
         service.start()
@@ -146,8 +156,8 @@ class InstallationTests(unittest.TestCase):
         installer.install()
         installer.uninstall()
         self.assertFalse((self.target / "diskha").exists())
-        self.assertEqual(credentials.read_text(), "saved credentials")
-        self.assertEqual(state.read_text(), "saved result")
+        self.assertFalse(self.target.is_symlink())
+        self.assertFalse(self.legacy.exists())
 
     def test_conflicting_installation_roots_fail_before_overwriting_state(self):
         self.target.mkdir()
@@ -175,21 +185,47 @@ class InstallationTests(unittest.TestCase):
         self.assertTrue((self.target / "diskha/constants/DDiskHA.py").is_file())
         installer.install()
         installer.uninstall()
-        self.assertTrue(self.legacy.samefile(self.target))
-        self.assertTrue((self.legacy / "conf/health.json").is_file())
+        self.assertFalse(self.legacy.is_symlink())
+        self.assertFalse(self.target.exists())
 
     def test_uninstall_legacy_installation_without_prior_upgrade(self):
         installer.install()
         self.target.rename(self.legacy)
         (self.legacy / "diskha").rename(self.legacy / "disk_ha")
         installer.uninstall()
-        self.assertTrue(self.target.samefile(self.legacy))
-        self.assertFalse((self.legacy / "disk_ha").exists())
-        self.assertFalse((self.legacy / "bin/disk-ha-web").exists())
-        self.assertTrue((self.legacy / "conf/health.json").is_file())
-        self.scheduling.assert_any_call(self.target, None)
+        self.assertFalse(self.target.is_symlink())
+        self.assertFalse(self.legacy.exists())
+        self.scheduling.assert_any_call(self.legacy, None)
 
-    def test_install_upgrade_and_uninstall_preserve_local_files(self):
+    def test_uninstall_rejects_foreign_alias_and_mount_before_changes(self):
+        self.target.symlink_to(self.target.parent)
+        with self.assertRaisesRegex(ValueError, "Unexpected installation alias"):
+            installer.uninstall()
+        self.target.unlink()
+        self.target.mkdir()
+        mounts = {"filesystems": [{"target": str(self.target / "mounted-drive")}]}
+        with patch.object(installer.subprocess, "run", return_value=SimpleNamespace(stdout=json.dumps(mounts))):
+            with self.assertRaisesRegex(ValueError, "Unmount"):
+                installer.uninstall()
+        self.mail.symlink_to(self.target / "mail")
+        with self.assertRaisesRegex(ValueError, "msmtprc"):
+            installer.uninstall()
+        self.remove_database.assert_not_called()
+        self.scheduling.assert_not_called()
+        self.control.assert_not_called()
+
+    def test_failed_database_cleanup_leaves_installation_for_retry(self):
+        installer.install()
+        self.remove_database.side_effect = ValueError("MariaDB unavailable")
+        with self.assertRaisesRegex(ValueError, "MariaDB unavailable"):
+            installer.uninstall()
+        self.assertTrue((self.target / "conf/health.json").is_file())
+        self.remove_account.assert_not_called()
+        self.remove_database.side_effect = None
+        installer.uninstall()
+        self.assertFalse(self.target.exists())
+
+    def test_upgrade_preserves_local_files_and_uninstall_purges_them(self):
         installer.install()
         constants = self.target / "diskha/constants/DDiskHA.py"
         expected = (ROOT / "diskha/constants/DDiskHA.py").read_bytes()
@@ -257,8 +293,18 @@ class InstallationTests(unittest.TestCase):
         installer.install()
         self.assertEqual(constants.read_bytes(), expected)
         self.assertFalse(legacy_constants.exists())
+        for path, content in preserved.items():
+            self.assertEqual(path.read_bytes(), content)
+        mail = self.mail
+        mail.write_text("test fixture")
+        mail.chmod(0o600)
+        (self.target / "conf/mail-link").symlink_to(mail)
         installer.uninstall()
         installer.uninstall()
+        self.assertEqual(mail.read_text(), "test fixture")
+        self.assertEqual(mail.stat().st_mode & 0o777, 0o600)
+        self.remove_database.assert_called_with()
+        self.remove_account.assert_called_with()
         self.assertFalse((self.target / "diskha").exists())
         self.assertFalse(executable.exists())
         self.assertFalse(checker.exists())
@@ -272,11 +318,9 @@ class InstallationTests(unittest.TestCase):
         self.assertFalse(Path(installer.DDiskHA.EMAIL_REPORT_SERVICE_FILE).exists())
         self.assertFalse(sudoers.exists())
         self.control.assert_any_call("disable", "--now", service.name)
-        for path, content in preserved.items():
-            self.assertEqual(path.read_bytes(), content)
-            self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+        self.assertFalse(self.target.exists())
 
-    def test_web_configuration_is_private_and_survives_upgrade_and_removal(self):
+    def test_web_configuration_is_private_and_survives_upgrade_only(self):
         installer.install()
         configuration = self.target / "conf/diskha.json"
         self.assertEqual(json.loads(configuration.read_text())["network"]["http"]["port"], 23300)
@@ -288,8 +332,7 @@ class InstallationTests(unittest.TestCase):
         installer.install()
         self.assertEqual(configuration.read_text(), saved)
         installer.uninstall()
-        self.assertEqual(configuration.read_text(), saved)
-        self.assertEqual(configuration.stat().st_mode & 0o777, 0o600)
+        self.assertFalse(configuration.exists())
 
     def test_invalid_web_configuration_prevents_deployment(self):
         installer.install()
@@ -325,7 +368,7 @@ class InstallationTests(unittest.TestCase):
         self.assertEqual(list(rule.parent.glob(".disk-ha-health-*")), [])
         self.restart.assert_not_called()
 
-    def test_health_configuration_results_and_logs_survive_upgrade_and_removal(self):
+    def test_health_configuration_results_and_logs_survive_upgrade_only(self):
         installer.install()
         configuration = self.target / "conf/health.json"
         values = json.loads(configuration.read_text())
@@ -349,9 +392,9 @@ class InstallationTests(unittest.TestCase):
         self.assertEqual(result.read_text(), "saved health result")
         self.assertEqual(log.read_text(), "saved health log")
         installer.uninstall()
-        self.assertEqual(json.loads(configuration.read_text()), values)
-        self.assertEqual(result.read_text(), "saved health result")
-        self.assertEqual(log.read_text(), "saved health log")
+        self.assertFalse(configuration.exists())
+        self.assertFalse(result.exists())
+        self.assertFalse(log.exists())
 
     def test_health_checker_archive_runs_without_checkout_when_disabled(self):
         installer.install()
@@ -388,7 +431,7 @@ class InstallationTests(unittest.TestCase):
         self.assertFalse(json.loads(config.read_text())["enabled"])
         self.assertFalse(self.scheduling.call_args.args[1].enabled)
 
-    def test_sync_install_upgrade_and_removal_preserve_settings_and_output(self):
+    def test_sync_settings_and_output_survive_upgrade_only(self):
         installer.install()
         config = self.target / "conf/sync.json"
         values = json.loads(config.read_text())
@@ -415,8 +458,8 @@ class InstallationTests(unittest.TestCase):
         self.assertEqual(json.loads(config.read_text())["source"], values["source"])
         installer.uninstall()
         self.assertFalse(worker.exists())
-        self.assertTrue(config.is_file())
-        self.assertEqual(output.read_text(), "last verbose output")
+        self.assertFalse(config.exists())
+        self.assertFalse(output.exists())
 
     def test_wrappers_delegate_from_a_checkout_with_spaces(self):
         with tempfile.TemporaryDirectory(prefix="disk-ha-wrappers-") as temporary:
