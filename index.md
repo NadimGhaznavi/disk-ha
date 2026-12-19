@@ -126,6 +126,12 @@ This section shows the configured Gmail address and also includes an *Email Heal
 Follow the [coding guidelines]({{ site.baseurl }}{% link pages/coding-guidelines.md %})
 when contributing changes.
 
+## Separate K3s disk monitor
+
+[Build the SMART alert container]({{ site.baseurl }}{% link pages/k3s-smart-build.md %})
+for neuromancer, wintermute, paris, kermit and islands. It monitors local
+disks independently of DiskHA without installing DiskHA or mirroring data.
+
 ## Comments? Questions? Feedback?
 
 If you like this project and/or find it useful. Please give the [GitHub Repo](https://github.com/NadimGhaznavi/disk-ha/stargazers) a star.

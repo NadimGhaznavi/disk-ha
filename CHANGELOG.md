@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Standalone K3s SMART checks run daily on neuromancer, wintermute, paris,
+  kermit and islands at five-minute intervals from 4:30 to 4:50 PM Toronto time.
+  Each affected host emails its findings through BMSMTP on every run.
+  Healthy runs stay silent.
+- SMART discovery skips empty, zero-byte removable USB card-reader slots
+  while continuing to check inserted media and fixed USB drives.
+
 ## [2.4.2] - 2026-12-12 @ 17:45
 
 ### Changed

@@ -1,0 +1,6 @@
+FROM docker.io/library/debian:bookworm-slim
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends python3 smartmontools util-linux \
+ && rm -rf /var/lib/apt/lists/*
+COPY check.py /opt/bm-smart-check/check.py
+ENTRYPOINT ["/usr/bin/python3", "-B", "-u", "/opt/bm-smart-check/check.py"]
