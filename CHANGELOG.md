@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.5.1] - 2026-12-26 @ 09:35
+
+### Summary
+
+The K3s monitor keeps a recurring Kingston SSD reading in the pod log
+and continues to email genuine disk findings.
+
+### Fixed
+
+- Fixed a false alert for 1,684,300,900 pending sectors on two Kingston
+  model and firmware combinations. Other SMART findings on the same drive
+  and on neighbouring drives still trigger alerts.
+
 ## [2.5.0] - 2026-12-26 @ 08:16
 
 ### Summary
