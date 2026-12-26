@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.5.1] - 2026-12-26 @ 09:35
+
 ### Summary
 
 The K3s monitor keeps a recurring Kingston SSD reading in the pod log
