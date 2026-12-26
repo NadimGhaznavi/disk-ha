@@ -48,6 +48,7 @@ Keep host devices and production credentials out of these tests.
 | Missing or empty node inventory | Inventory alert, visible disks still checked |
 | Incomplete SMART attribute on the first disk | One alert includes the read problem and any findings from later disks |
 | Pending sectors or failed SMART status | Exit 1 and one message identifying the node, device, serial if known, and reason |
+| Known Kingston raw 197 reading alongside an HDD with two pending and two uncorrectable sectors | Log the SSD reading and send one alert with both HDD counts |
 | Disk unreadable but next disk healthy | Alert names the unreadable disk and the log shows the second disk |
 | No visible disks, or discovery fails | Inventory alert, never a healthy result |
 | Primary cannot be reached | Try the backup using the same verified client identity |
