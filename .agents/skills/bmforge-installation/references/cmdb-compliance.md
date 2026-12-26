@@ -80,7 +80,7 @@ Copy the [metadata checker]({{ '/templates/project/scripts/check-cmdb.py' | rela
 python3 -B scripts/check-cmdb.py --name MyCount mycount/constants/DMyCount.py
 ```
 
-For an installation, use `--root /opt/prod/mycount` with the same relative constants path. The local check validates the metadata, declared path syntax, and any network declaration; it does not check filesystem existence, runtime wiring, production JSON, CMDB connectivity, or remote access.
+For an installation, use `--root /opt/prod/mycount` with the same relative constants path. The local checker requires all three inventories, including explicit empty tuples where appropriate. It verifies metadata, path syntax and listener declarations. Verify filesystem existence, runtime wiring, production JSON, CMDB connectivity and remote access separately.
 
 Deploy the constants file as readable Python source at the derived path, even if the executable is bundled. The `cmdbagent` account needs directory traversal and file read access. Keep credentials in separate protected configuration files.
 

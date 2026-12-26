@@ -6,15 +6,36 @@ language_name: English
 translation_key: bmforge-release-setup
 ---
 
-**For greenfield Codex bootstrap projects, these files are already generated:** `scripts/new-release.sh`, the CMDB checker, version constants, `CHANGELOG.md` and disabled deployment lifecycle wrappers. Don't copy them again. Bootstrap never commits or publishes a release. The mandatory [Installation Lifecycle skill]({{ site.baseurl }}{% link pages/component-installation.md %}) requires the application developer to finish and test install, upgrade and uninstall, including a successful installed-version marker, before treating the app as release-ready. Merely having executable shell scripts does not establish readiness.
+New projects receive `scripts/new-release.sh`, the CMDB checker,
+version constants, changelog, [credentials]({{ site.baseurl }}{% link pages/component-credentials.md %})
+and scripts for the selected distribution. Bootstrap never commits,
+publishes or deploys. Complete and test each lifecycle before release.
 
 For manually created projects, prepare the tooling once. Use [Creating a Release]({{ site.baseurl }}{% link pages/creating-a-release.md %}) for subsequent releases.
+
+The canonical script checks a local [release checkpoint]({{ site.baseurl }}{% link pages/component-checkpoint.md %})
+for the exact feature commit. New projects receive `bmforge-checkpoint`.
+Existing owners can select the skill independently. Adopting the script
+change in an existing project requires a separate review.
 
 ## Prepare the Constants and Changelog
 
 Complete [CMDB Compliance]({{ site.baseurl }}{% link pages/cmdb-compliance.md %}) first. Establish the canonical application name, constants path, literal `VERSION`, and initial `CMDB_CODENAME`. Declare persistent components, database references, and network listeners, using empty tuples where none exist. For listener applications, complete [Network Configuration]({{ site.baseurl }}{% link pages/network-configuration.md %}) so runtime defaults and lifecycle checks consume the declaration.
 
-Add the three lifecycle entry points using [Installation Scripts]({{ site.baseurl }}{% link pages/installation-scripts.md %}). They must be executable and committed before releasing; deployment remains a separate operation.
+Set `distribution` in the release script's project settings. Bootstrap
+sets it from the selected skills. Release checks each listed script under
+`scripts/` for executable permission, shell syntax and Git tracking without
+running it. The checkpoint and release approvals still apply.
+
+| Distribution | Required scripts |
+| --- | --- |
+| `native` | `install.sh`, `upgrade.sh`, `uninstall.sh` |
+| `container` | `publish-container.sh` |
+| `both` | All four |
+
+Use [Installation Scripts]({{ site.baseurl }}{% link pages/installation-scripts.md %})
+and [Containerization]({{ site.baseurl }}{% link pages/component-containerization.md %})
+for the applicable implementation steps.
 
 Create `CHANGELOG.md` with exactly one `## [Unreleased]` heading. The [changelog template]({{ '/templates/project/CHANGELOG.md' | relative_url }}) provides the initial structure. Follow [Changelog Maintenance]({{ site.baseurl }}{% link pages/changelog-maintenance.md %}) **for every completed change**, not just release preparation. Add or refresh `### Summary` for meaningful work from the first change onward.
 
@@ -70,7 +91,7 @@ Use an existing `dev` branch when one is already present. Feature work branches 
 - Run the metadata checker with the actual project name and constants path.
 - Run `bash -n scripts/new-release.sh` and `scripts/new-release.sh --help`.
 - Commit the scripts, constants, changelog, and any configured deployment metadata before releasing.
-- Exercise an adapted release script in a disposable repository with a local bare remote. Verify matching version, codename, changelog, branch tips, and annotated tag.
+- Exercise an adapted script in a disposable repository with a local bare remote. Verify rejection before recording the checkpoint and after changing the reviewed commit. For a reviewed candidate verify matching version, codename, changelog, branch tips and annotated tag.
 
 ---
 

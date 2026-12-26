@@ -1,0 +1,4 @@
+interface:
+  display_name: "BMForge Testing"
+  short_description: "Design and evaluate tests from use cases and risk"
+  default_prompt: "Use $bmforge-testing to plan and evaluate this iteration against its use cases. Identify missing evidence and the first discrepancy."

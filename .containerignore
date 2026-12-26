@@ -1,0 +1,6 @@
+*
+!containers/
+containers/*
+!containers/bm-smart-check/
+containers/bm-smart-check/*
+!containers/bm-smart-check/check.py

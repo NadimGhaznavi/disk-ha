@@ -1,0 +1,116 @@
+apiVersion: v1
+kind: List
+items:
+  - apiVersion: batch/v1
+    kind: CronJob
+    metadata:
+      name: bm-smart-check-neuromancer
+      namespace: bm-smart-check
+    spec:
+      schedule: "30 16 * * *"
+      timeZone: America/Toronto
+      jobTemplate:
+        spec:
+          backoffLimit: 0
+          template:
+            spec: &monitor
+              nodeSelector:
+                kubernetes.io/hostname: neuromancer
+              restartPolicy: Never
+              automountServiceAccountToken: false
+              containers:
+                - name: check
+                  image: registry.lab.osoyalce.com/bm-smart-check@sha256:de355f85df718840601652e6bbc14a69f48606a6b1fb86e113817dea1e5404ea
+                  # The host /dev mount is read-only and cannot accept the default log.
+                  terminationMessagePath: /tmp/termination-log
+                  securityContext:
+                    privileged: true
+                    # Device inspection and the 0400 relay key require root on the node.
+                    runAsUser: 0
+                    runAsGroup: 0
+                    readOnlyRootFilesystem: true
+                  env:
+                    - name: NODE_NAME
+                      valueFrom:
+                        fieldRef: {fieldPath: spec.nodeName}
+                    - {name: PRIMARY_RELAY, value: wintermute.lab.osoyalce.com}
+                    - {name: BACKUP_RELAY, value: neuromancer.lab.osoyalce.com}
+                  volumeMounts:
+                    - {name: devices, mountPath: /dev, readOnly: true}
+                    - {name: expected-disks, mountPath: /run/expected-disks, readOnly: true}
+                    - {name: relay, mountPath: /run/relay, readOnly: true}
+              volumes:
+                - name: devices
+                  hostPath: {path: /dev, type: Directory}
+                - name: expected-disks
+                  # Let the checker alert on missing configuration instead of blocking pod startup.
+                  configMap: {name: expected-disks, optional: true}
+                - name: relay
+                  secret: {secretName: relay-client, defaultMode: 0400}
+  - apiVersion: batch/v1
+    kind: CronJob
+    metadata:
+      name: bm-smart-check-wintermute
+      namespace: bm-smart-check
+    spec:
+      schedule: "35 16 * * *"
+      timeZone: America/Toronto
+      jobTemplate:
+        spec:
+          backoffLimit: 0
+          template:
+            spec:
+              <<: *monitor
+              nodeSelector:
+                kubernetes.io/hostname: wintermute
+  - apiVersion: batch/v1
+    kind: CronJob
+    metadata:
+      name: bm-smart-check-paris
+      namespace: bm-smart-check
+    spec:
+      schedule: "40 16 * * *"
+      timeZone: America/Toronto
+      jobTemplate:
+        spec:
+          backoffLimit: 0
+          template:
+            spec:
+              <<: *monitor
+              dnsPolicy: Default
+              nodeSelector:
+                kubernetes.io/hostname: paris
+  - apiVersion: batch/v1
+    kind: CronJob
+    metadata:
+      name: bm-smart-check-kermit
+      namespace: bm-smart-check
+    spec:
+      schedule: "45 16 * * *"
+      timeZone: America/Toronto
+      jobTemplate:
+        spec:
+          backoffLimit: 0
+          template:
+            spec:
+              <<: *monitor
+              dnsPolicy: Default
+              nodeSelector:
+                kubernetes.io/hostname: kermit
+  - apiVersion: batch/v1
+    kind: CronJob
+    metadata:
+      name: bm-smart-check-islands
+      namespace: bm-smart-check
+    spec:
+      schedule: "50 16 * * *"
+      timeZone: America/Toronto
+      jobTemplate:
+        spec:
+          backoffLimit: 0
+          template:
+            spec:
+              <<: *monitor
+              dnsPolicy: Default
+              nodeSelector:
+                kubernetes.io/hostname: islands

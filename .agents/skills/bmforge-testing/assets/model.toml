@@ -1,0 +1,29 @@
+# Fictional UC-07. Replace the example and method IDs with project decisions.
+[plans]
+iteration = ["TC-07-01", "TC-07-02"]
+regression = ["TC-07-02"]
+
+[cases.TC-07-01]
+goal = "UC-07"
+level = "system"
+given = "Before departure the dispatcher moves a collection from 09:00 to 10:00."
+expect = "Both readers see 10:00 after reload. The route stays scheduled."
+via = ["move"]
+target = "driver-view"
+obligations = ["SCHEDULE-MOVE"]
+
+[cases.TC-07-02]
+goal = "UC-07"
+level = "integration"
+given = "The driver leaves after the dispatcher opens the 09:00 collection, before saving 10:00."
+expect = "The write is refused and the stored time remains 09:00."
+via = ["stale-edit"]
+target = "schedule"
+obligations = ["SCHEDULE-REFUSE"]
+
+[procedures.move]
+manual = "Save through the editor. Reload the dispatcher and driver views and inspect the route."
+
+[procedures.stale-edit]
+steps = "Use a disposable schedule. Commit departure from a second session, submit the edit, read back independently and discard the fixture."
+checks = ["test_schedule.ScheduleTests.test_departure_before_save"]

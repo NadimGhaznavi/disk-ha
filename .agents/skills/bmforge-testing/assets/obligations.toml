@@ -1,0 +1,22 @@
+# Fictional project. The application observation for a refused edit is missing.
+[targets.schedule]
+owner = "Scheduling team"
+kind = "substitute"
+context = "In-memory schedule and simulated departure"
+
+[targets.driver-view]
+owner = "Dispatch application owner"
+kind = "real"
+context = "Reload both views on the installed application"
+
+[obligations.SCHEDULE-MOVE]
+source = "Dispatch policy 1.0, change before departure"
+scenarios = ["UC-07"]
+expect = "Both readers see the new time and the route stays scheduled."
+requires = ["driver-view"]
+
+[obligations.SCHEDULE-REFUSE]
+source = "Dispatch policy 1.0, departure closes editing"
+scenarios = ["UC-07", "UC-08"]
+expect = "Departure prevents a stale edit from changing the stored time."
+requires = ["schedule", "driver-view"]

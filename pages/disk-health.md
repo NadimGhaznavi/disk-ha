@@ -1,10 +1,13 @@
 ---
-title: Disk health classes
-author_profile: true
-layout: single
+title: "Legacy disk health checks"
+lang: en
+locale: en-US
+language_name: English
+translation_key: disk-ha-disk-health
+permalink: /pages/disk-health/
 ---
 
-[Documentation index]({{ site.baseurl }}{% link index.md %})
+[Legacy bare-metal guide]({{ site.baseurl }}{% link pages/legacy.md %}) · [K3s monitor]({{ site.baseurl }}{% link pages/k3s-smart-check.md %})
 
 The Python classes model `/opt/dev/utils/bin/check-disks.sh`:
 
@@ -101,3 +104,7 @@ configured `mail.config_path` must point to an existing root-readable msmtp file
 with the `default` account. Installation does not provision SMTP credentials.
 For other mail failures, consult msmtp's configured logfile or syslog; diagnostics
 and credentials are not exposed in the Web UI.
+
+---
+
+[Documentation index]({{ site.baseurl }}{% link index.md %})

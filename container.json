@@ -1,0 +1,7 @@
+{
+  "project": "NadimGhaznavi/disk-ha",
+  "repository": "bm-smart-check",
+  "platform": "linux/amd64",
+  "test": ["python3", "-B", "-m", "unittest", "discover", "-s", "tests", "-p", "test_bm_smart_check.py"],
+  "smoke": ["-c", "import runpy, subprocess; runpy.run_path('/opt/bm-smart-check/check.py'); subprocess.run(['lsblk', '--version'], check=True, timeout=15); subprocess.run(['/usr/sbin/smartctl', '--version'], check=True, timeout=15)"]
+}

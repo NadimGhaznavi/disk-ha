@@ -1,5 +1,6 @@
 # DiskHA
 
-Project information is on [https://diskha.osoyalce.com](https://diskha.osoyalce.com).
+The `bm-smart-check` container monitors local disks on K3s nodes and emails
+SMART findings through BMSMTP. The bare-metal disk mirror is legacy software.
 
-If you like this project, please give it a star (top right corner)! :)
+[Project website and documentation](https://diskha.osoyalce.com/)

@@ -1,10 +1,14 @@
 ---
-title: Web interface
-author_profile: true
-layout: single
+title: "Legacy web interface"
+lang: en
+locale: en-US
+language_name: English
+translation_key: disk-ha-web-interface
+permalink: /pages/web-interface/
+toc: true
 ---
 
-[Documentation index]({{ site.baseurl }}{% link index.md %})
+[Legacy bare-metal guide]({{ site.baseurl }}{% link pages/legacy.md %}) · [K3s monitor]({{ site.baseurl }}{% link pages/k3s-smart-check.md %})
 
 The web interface at `http://<server>:23300/` displays a dark teal title bar
 with the caption “Vigilent since October 2026” and a Drive Configuration table.
@@ -187,3 +191,7 @@ python3 -m diskha.server
 
 Use `--host 127.0.0.1` to listen locally or `--port <port>` to override the port.
 Stop the foreground server with Ctrl+C.
+
+---
+
+[Documentation index]({{ site.baseurl }}{% link index.md %})
