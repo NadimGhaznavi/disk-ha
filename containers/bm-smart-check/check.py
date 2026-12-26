@@ -1,13 +1,17 @@
 import json
 import os
+import re
 import smtplib
 import ssl
 import subprocess
 import sys
 from email.message import EmailMessage
+from pathlib import Path
 
 RECIPIENT = "nghaznavi@gmail.com"
 TLS_DIR = "/run/relay"
+EXPECTED_DIR = Path("/run/expected-disks")
+BY_ID = Path("/dev/disk/by-id")
 STATUS_BITS = (
     "command rejected", "device could not be opened", "SMART read incomplete",
     "disk reports failure", "prefailure attribute at threshold",
@@ -22,18 +26,72 @@ def inventory():
          "--output", "NAME,TYPE,TRAN,RM,SIZE"],
         capture_output=True, text=True, check=True, timeout=15,
     )
+    report = json.loads(result.stdout)
+    if not isinstance(report, dict) or not isinstance(report.get("blockdevices"), list):
+        raise ValueError("invalid lsblk inventory")
     devices = []
-    for disk in json.loads(result.stdout)["blockdevices"]:
-        if disk["type"] != "disk" or disk["tran"] in ("iscsi", "fc", "fcoe"):
+    for disk in report["blockdevices"]:
+        if not isinstance(disk, dict) or not isinstance(disk.get("type"), str):
+            raise ValueError("invalid lsblk device")
+        transport = disk.get("tran")
+        if disk["type"] != "disk" or transport in ("iscsi", "fc", "fcoe"):
             continue
         # Empty USB card-reader slots appear as removable zero-byte disks.
-        if disk["tran"] == "usb" and disk["rm"] is True and disk["size"] == 0:
+        if transport == "usb" and disk.get("rm") is True and disk.get("size") == 0:
             continue
-        name = os.path.basename(disk["name"])
+        device = disk.get("name")
+        if not isinstance(device, str) or not re.fullmatch(r"/dev/[^/\s]+", device):
+            raise ValueError("invalid lsblk disk path")
+        name = os.path.basename(device)
         sys_path = os.path.realpath(f"/sys/class/block/{name}")
         if not sys_path.startswith("/sys/devices/virtual/block/"):
-            devices.append(disk["name"])
+            devices.append(device)
     return devices
+
+
+def inventory_findings(node, devices):
+    """Match the operator's whole-disk IDs against this run's eligible devices."""
+    entries = (EXPECTED_DIR / node).read_text(encoding="utf-8").splitlines()
+    names = [line.strip() for line in entries if line.strip()]
+    if not names:
+        raise ValueError("empty expected disk list")
+    findings = []
+    matched = set()
+    for name in names:
+        if (name in (".", "..") or "/" in name or not name.isprintable()
+                or re.search(r"\s|-part[0-9]+$", name)):
+            findings.append("Inventory: expected a whole-disk by-id name")
+            continue
+        alias = BY_ID / name
+        device = os.path.realpath(alias)
+        if not alias.is_symlink() or device not in devices:
+            findings.append(f"Inventory: expected disk not visible: {name}")
+        elif device in matched:
+            findings.append(f"Inventory: multiple expected IDs refer to {device}")
+        else:
+            matched.add(device)
+    return findings
+
+
+def sector_findings(attributes):
+    table = attributes.get("table") if isinstance(attributes, dict) else None
+    if not isinstance(table, list) or not table:
+        return ["ATA attribute table unavailable"]
+    reasons = []
+    for attr in table:
+        name = attr.get("name") if isinstance(attr, dict) else None
+        if not isinstance(name, str) or not name.strip():
+            reasons.append("invalid ATA attribute")
+            continue
+        if name not in ("Current_Pending_Sector", "Offline_Uncorrectable"):
+            continue
+        raw = attr.get("raw")
+        count = raw.get("value") if isinstance(raw, dict) else None
+        if type(count) is not int or count < 0:
+            reasons.append(f"{name} count unavailable")
+        elif count:
+            reasons.append(f"{name}={count}")
+    return reasons
 
 
 def inspect(device):
@@ -44,19 +102,21 @@ def inspect(device):
     if result.returncode < 0:
         raise ValueError(f"smartctl killed by signal {-result.returncode}")
     report = json.loads(result.stdout)
+    if not isinstance(report, dict):
+        raise ValueError("invalid smartctl report")
     reasons = [label for bit, label in enumerate(STATUS_BITS)
                if result.returncode & (1 << bit)]
-    passed = report.get("smart_status", {}).get("passed")
-    if passed is None:
+    status = report.get("smart_status")
+    passed = status.get("passed") if isinstance(status, dict) else None
+    if not isinstance(passed, bool):
         reasons.append("overall SMART health unavailable")
     elif not passed and not result.returncode & 8:
         reasons.append("disk reports failure")
-    for attr in report.get("ata_smart_attributes", {}).get("table", []):
-        if attr["name"] in ("Current_Pending_Sector", "Offline_Uncorrectable"):
-            count = attr["raw"]["value"]
-            if count:
-                reasons.append(f"{attr['name']}={count}")
-    identity = report.get("serial_number", "serial unavailable")
+    if "ata_smart_attributes" in report:
+        reasons.extend(sector_findings(report["ata_smart_attributes"]))
+    identity = report.get("serial_number")
+    if not isinstance(identity, str) or not identity or not identity.isprintable():
+        identity = "serial unavailable"
     return f"{device} ({identity}): " + (", ".join(reasons) or "OK"), bool(reasons)
 
 
@@ -93,6 +153,11 @@ def main():
     except (OSError, ValueError, subprocess.SubprocessError) as error:
         devices = []
         findings.append(f"Inventory: {error}")
+    if devices:
+        try:
+            findings.extend(inventory_findings(node, devices))
+        except (OSError, ValueError) as error:
+            findings.append(f"Inventory: {error}")
     for device in devices:
         try:
             detail, problem = inspect(device)

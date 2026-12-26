@@ -5,6 +5,9 @@ description: Build multilingual application UX from the first release using stab
 
 # Application localization
 
+Apply [our Unified Process](references/usdp.md).
+Identify the [actor](references/usdp/requirements.md#actor) who reads each message and the machine values that must remain stable.
+
 Read `references/specification.md` and `references/engineering-contract.md`, plus `bmforge-constants` for stable keys. This skill is part of the **greenfield baseline**, even if only English is initially published. Runtime application localization is distinct from BMForge's Jekyll documentation translation process.
 
 1. Copy `assets/Localizer.py` **unchanged** to `<app>/interface/Localizer.py` and `assets/DText.py` into `<app>/constants/DText.py`; copy `assets/en.json` into `<app>/locales/en.json` and replace example keys with the application's actual user-visible messages before implementing the UI. Preserve the component marker.

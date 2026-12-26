@@ -18,6 +18,7 @@ readonly python_command="python3"
 readonly dependency_rules=""
 readonly deployment_config=""
 readonly cmdb_checker="scripts/check-cmdb.py"
+readonly distribution="native"  # native, container or both
 
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
 
@@ -192,6 +193,11 @@ usage() {
 
     cat <<HELP
 Usage: $(basename -- "$0") <version> <message> [next-feature-branch]
+       $(basename -- "$0") --record-checkpoint <reviewed-commit-id> "<evidence>"
+
+After the full release checkpoint passes, record the exact full commit ID
+reviewed and a one-line summary of findings and test results. Recording is
+local only. A new commit requires a new release checkpoint.
 
 Current branch: ${branch}
 Likely next version: ${likely_version}
@@ -234,11 +240,50 @@ check_changelog() {
     fi
 }
 
-preflight_local() {
+require_clean_feature() {
+    local changes
     source_branch=$(git branch --show-current)
     [[ -n ${source_branch} && ${source_branch} != "${dev_branch}" && ${source_branch} != "${main_branch}" ]] ||
         fail "Run from a feature branch."
-    [[ -z $(git status --porcelain) ]] || fail "Commit or stash all changes before releasing."
+    changes=$(git status --porcelain --untracked-files=normal)
+    [[ -z ${changes} ]] || fail "Commit or stash all changes before releasing."
+    candidate=$(git rev-parse --verify HEAD)
+    checkpoint_file=$(git rev-parse --git-path bmforge-release-checkpoint)
+}
+
+valid_checkpoint_evidence() {
+    [[ -n ${1//[[:space:]]/} && $1 != *[[:cntrl:]]* ]]
+}
+
+record_checkpoint() {
+    [[ $# == 2 ]] || fail 'Expected --record-checkpoint <reviewed-commit-id> "<evidence>".'
+    require_clean_feature
+    [[ $1 == "${candidate}" ]] || fail "The reviewed commit must match the full candidate ID ${candidate}."
+    valid_checkpoint_evidence "$2" || fail "Provide one line of release checkpoint evidence."
+    local temporary
+    temporary=$(mktemp "${checkpoint_file}.XXXXXX")
+    printf 'release passed %s\n%s\n' "${candidate}" "$2" > "${temporary}"
+    mv -T -- "${temporary}" "${checkpoint_file}"
+    status PASSED "Recorded local release checkpoint for ${candidate}."
+}
+
+check_checkpoint() {
+    local record="" header="release passed ${candidate}"$'\n'
+    local invalid="Invalid or stale release checkpoint. Review candidate ${candidate} and record it again."
+    [[ -f ${checkpoint_file} && ! -L ${checkpoint_file} ]] ||
+        fail "Missing release checkpoint for ${candidate}. Complete bmforge-checkpoint and use --record-checkpoint."
+    # With a NUL delimiter, read succeeds only if it finds a forbidden NUL before EOF.
+    if IFS= read -r -d '' record < "${checkpoint_file}"; then
+        fail "${invalid}"
+    fi
+    [[ ${record} == "${header}"*$'\n' ]] || fail "${invalid}"
+    checkpoint_evidence=${record#"${header}"}
+    checkpoint_evidence=${checkpoint_evidence%$'\n'}
+    valid_checkpoint_evidence "${checkpoint_evidence}" || fail "${invalid}"
+}
+
+preflight_local() {
+    require_clean_feature
     git remote get-url "${remote}" >/dev/null || fail "Missing Git remote ${remote}."
     git check-ref-format --branch "${next_branch}" >/dev/null || fail "Invalid next feature branch."
     [[ ${next_branch} != -* && ${next_branch} != '@{-'* ]] || fail "Use a literal next feature branch name."
@@ -250,7 +295,15 @@ preflight_local() {
         git show-ref --verify --quiet "refs/heads/${branch}" || fail "Missing local ${branch} branch."
     done
     local lifecycle_script
-    local lifecycle_scripts=(scripts/install.sh scripts/upgrade.sh scripts/uninstall.sh)
+    local native=(scripts/install.sh scripts/upgrade.sh scripts/uninstall.sh)
+    local container=(scripts/publish-container.sh)
+    local lifecycle_scripts
+    case "${distribution}" in
+        native) lifecycle_scripts=("${native[@]}") ;;
+        container) lifecycle_scripts=("${container[@]}") ;;
+        both) lifecycle_scripts=("${native[@]}" "${container[@]}") ;;
+        *) fail "Expected distribution to be native, container or both." ;;
+    esac
     for lifecycle_script in "${lifecycle_scripts[@]}"; do
         [[ -x ${lifecycle_script} ]] || fail "Missing executable ${lifecycle_script}."
         bash -n "${lifecycle_script}" || fail "Invalid shell syntax in ${lifecycle_script}."
@@ -280,13 +333,19 @@ preflight_remote() {
             status WARNING "Remote ${remote}/${branch} is absent and will be created."
         fi
     done
+    check_release_ancestry
+}
+
+check_release_ancestry() {
     git merge-base --is-ancestor "${main_branch}" "${dev_branch}" || fail "Merge ${main_branch} into ${dev_branch} before releasing."
-    git merge-base --is-ancestor "${dev_branch}" "${source_branch}" || fail "Merge ${dev_branch} into the feature branch before releasing."
+    git merge-base --is-ancestor "${dev_branch}" "${candidate}" || fail "Merge ${dev_branch} into the feature branch before releasing."
 }
 
 confirm_release() {
     printf '\n%s release summary:\n' "${project_name}"
     printf '  Source:       %s\n' "${source_branch}"
+    printf '  Candidate:    %s\n' "${candidate}"
+    printf '  Checkpoint:   %s\n' "${checkpoint_evidence}"
     printf '  Tag:          %s\n' "${tag}"
     printf '  Message:      %s\n' "${message}"
     printf '  Codename:     %s\n' "${description}"
@@ -346,18 +405,30 @@ main() {
         usage
         exit 0
     fi
+    if [[ ${1:-} == --record-checkpoint ]]; then
+        shift
+        record_checkpoint "$@"
+        exit 0
+    fi
     if [[ $# -lt 2 || $# -gt 3 ]]; then
         usage >&2
         exit 2
     fi
     step "Validate release arguments" validate_arguments "$@"
     step "Check local release prerequisites" preflight_local
+    step "Check release checkpoint" check_checkpoint
     step "Check deployment dependencies" check_deployment
     step "Fetch refs from ${remote}" git fetch --prune --tags "${remote}"
     step "Check remote refs and branch ancestry" preflight_remote
+    local reviewed_commit=${candidate} reviewed_branch=${source_branch}
     step "Confirm release" confirm_release
+    require_clean_feature
+    [[ ${candidate} == "${reviewed_commit}" && ${source_branch} == "${reviewed_branch}" ]] ||
+        fail "Release candidate changed during confirmation. Review the candidate again."
+    check_checkpoint
+    check_release_ancestry
     step "Switch to ${dev_branch}" git switch "${dev_branch}"
-    step "Merge ${source_branch} into ${dev_branch}" git merge --no-ff "${source_branch}" -m "Merge ${source_branch} for ${tag}"
+    step "Merge ${source_branch} into ${dev_branch}" git merge --no-ff "${candidate}" -m "Merge ${source_branch} for ${tag}"
     step "Check merged deployment dependencies" check_deployment
     step "Update release constants and changelog" update_release_files
     step "Switch to ${main_branch}" git switch "${main_branch}"

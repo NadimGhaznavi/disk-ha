@@ -1,10 +1,13 @@
 ---
-title: Data synchronization
-author_profile: true
-layout: single
+title: "Legacy data synchronization"
+lang: en
+locale: en-US
+language_name: English
+translation_key: disk-ha-data-sync
+permalink: /pages/data-sync/
 ---
 
-[Documentation index]({{ site.baseurl }}{% link index.md %})
+[Legacy bare-metal guide]({{ site.baseurl }}{% link pages/legacy.md %}) · [K3s monitor]({{ site.baseurl }}{% link pages/k3s-smart-check.md %})
 
 Data Sync Schedule mirrors the contents of the selected source directory into
 the selected target directory. Deletions in the source propagate to the target.
@@ -74,3 +77,7 @@ Cron appends skipped-run reasons, completion messages, and command failures to
 `data/sync.log`. A failed sync exits with status 1; inspect this log if no new
 transcript appears. Upgrade preserves configuration and saved logs. Uninstall removes
 them and the sync job, service, and executable, not the contents of the mirrored drives.
+
+---
+
+[Documentation index]({{ site.baseurl }}{% link index.md %})

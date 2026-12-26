@@ -21,8 +21,13 @@ items:
               containers:
                 - name: check
                   image: registry.lab.osoyalce.com/bm-smart-check@sha256:de355f85df718840601652e6bbc14a69f48606a6b1fb86e113817dea1e5404ea
+                  # The host /dev mount is read-only and cannot accept the default log.
+                  terminationMessagePath: /tmp/termination-log
                   securityContext:
                     privileged: true
+                    # Device inspection and the 0400 relay key require root on the node.
+                    runAsUser: 0
+                    runAsGroup: 0
                     readOnlyRootFilesystem: true
                   env:
                     - name: NODE_NAME
@@ -32,10 +37,14 @@ items:
                     - {name: BACKUP_RELAY, value: neuromancer.lab.osoyalce.com}
                   volumeMounts:
                     - {name: devices, mountPath: /dev, readOnly: true}
+                    - {name: expected-disks, mountPath: /run/expected-disks, readOnly: true}
                     - {name: relay, mountPath: /run/relay, readOnly: true}
               volumes:
                 - name: devices
                   hostPath: {path: /dev, type: Directory}
+                - name: expected-disks
+                  # Let the checker alert on missing configuration instead of blocking pod startup.
+                  configMap: {name: expected-disks, optional: true}
                 - name: relay
                   secret: {secretName: relay-client, defaultMode: 0400}
   - apiVersion: batch/v1

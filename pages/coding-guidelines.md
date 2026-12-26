@@ -1,10 +1,12 @@
 ---
-title: Coding Guidelines
-author_profile: true
-layout: single
+title: "Coding guidelines"
+lang: en
+locale: en-US
+language_name: English
+translation_key: disk-ha-coding-guidelines
+permalink: /pages/coding-guidelines/
+toc: true
 ---
-
-[Documentation index]({{ site.baseurl }}{% link index.md %})
 
 These are disk-ha's development standards. MUST identifies a requirement;
 SHOULD identifies a default whose exceptions need a concrete reason.
@@ -18,9 +20,15 @@ Changes MUST follow the owner's architecture and the requested scope.
 Preserve existing behavior unless the task requires changing it.
 Do not expand a task into an unrelated refactor.
 
-`index.md` records the agreed scope: monitor both local disks, notify the
-operator of disk failure or degradation, and mirror the primary disk to the
-recovery disk on a schedule. Disk replacement and recovery are manual. NFS
+The current [K3s monitor]({{ site.baseurl }}{% link pages/k3s-smart-check.md %})
+checks visible local disks on the assigned node and alerts through BMSMTP.
+Keep it independent of the legacy server, mirroring and host installation.
+Test with simulated device output and a substitute mail relay.
+
+The [legacy bare-metal application]({{ site.baseurl }}{% link pages/legacy.md %})
+monitors both local disks, notifies the operator of disk failure or degradation,
+and mirrors the primary disk to the recovery disk on a schedule.
+Disk replacement and recovery are manual. NFS
 configuration, NFS failover, and automatic recovery are outside this project.
 Check frequencies and notification settings remain owner decisions; do not
 invent production defaults for them.
@@ -49,6 +57,10 @@ against that source. Do not substitute an ad-hoc schema for the accepted model.
 | --- | --- |
 | `index.md` | Sole documentation root |
 | `pages/` | Guides and documentation images |
+| `containers/bm-smart-check/` | Standalone SMART checker |
+| `Containerfile`, `container.json` | Monitor image and managed publication recipe |
+| `k8s/` | Node schedules and pod configuration |
+| `diagrams/` | Editable sources for the website diagrams |
 | `scripts/` | Maintenance and release tooling |
 | `diskha/` | Python application package |
 | `diskha/server/` | HTTP transport and static web interface |
@@ -95,7 +107,7 @@ Internal callers MUST trust validated objects and established contracts.
 Expected external failures MUST produce a clear error and a failing exit status.
 Programming errors MUST surface rather than being hidden by broad exception handlers.
 
-## Saved state and installation
+## Legacy saved state and installation
 
 Synchronization MUST prevent overlapping runs and release locks reliably on
 success and failure. Record success only after synchronization completes
@@ -197,3 +209,7 @@ It runs from a clean, committed feature branch, merges through `dev` and `main`,
 and publishes those branches and the annotated version tag to `origin` after
 interactive confirmation. Verify project paths, release messages, and owner
 authorization before running it against the project's remote.
+
+---
+
+[Documentation index]({{ site.baseurl }}{% link index.md %})

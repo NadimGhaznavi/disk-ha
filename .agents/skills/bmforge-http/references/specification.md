@@ -4,7 +4,7 @@ lang: en
 locale: en-US
 language_name: English
 component_id: "bmforge.http-server"
-spec_version: "0.5.1"
+spec_version: "0.6.0"
 spec_status: "draft"
 translation_key: bmforge-component-http
 ---
@@ -19,14 +19,14 @@ Provide a small, locally owned HTTP service using Python's `ThreadingHTTPServer`
 
 ## Approved runtime modules
 
-This is the **complete approved module inventory for the reusable HTTP Display Server infrastructure** in specification `0.5.1`.
+This is the **complete approved module inventory for the reusable HTTP Display Server infrastructure** in specification `0.6.0`.
 
 | Origin | Module | Purpose |
 | --- | --- | --- |
 | Python stdlib | `argparse` | CLI host and port options |
 | Python stdlib | `datetime` | Timezone-aware local date/time conversion and display formatting |
 | Python stdlib | `http.server` | `ThreadingHTTPServer`, `BaseHTTPRequestHandler` and HTTP lifecycle |
-| Python stdlib | `ipaddress` | Validate the configured IPv4 bind address |
+| Python stdlib | `ipaddress` | Validate the IPv4 bind address, trusted peers and numeric visitor IPs |
 | Python stdlib | `json` | JSON requests and the `/health` response |
 | Python stdlib | `logging` | Report actionable request or lifecycle failures |
 | Python stdlib | `pathlib` | Resolve templates and static assets |
@@ -64,6 +64,25 @@ The pinned BMDynIP HTML and CSS are **design references only**. Inspect their va
 - Apply the rule consistently to tables, details, status timestamps, tooltips, charts and timeline editing views. Localization changes surrounding text, not this numeric format. Convert the instant into local time **before** formatting, and truncate display precision rather than rounding into the next second. Do not display a raw ISO timestamp or use `toISOString().slice(...)` as a local-time formatter.
 - Keep persistence and machine-facing timestamp contracts unambiguous: UTC or ISO 8601 with `Z` or an explicit offset where instants are exchanged. The display rule does not change HTTP protocol date headers, database storage, or discard stored subsecond precision. Keep calendar dates as dates rather than converting them into instants.
 - Test conversion across midnight and daylight-saving changes, including a browser in a different timezone from the server. Editing local times must reject nonexistent times and disambiguate repeated times, following the timeline contract when that component is selected. Use the approved stdlib modules or browser built-ins; no extra date/time package is required by this standard.
+
+## Serving behind BMCyber (only when selected)
+
+For [BMCyber registration]({{ site.baseurl }}{% link pages/component-bmcyber.md %})
+map approved external operations to actual handler methods and literal paths.
+Include required HEAD, OPTIONS, redirects and static resources individually.
+Keep administration, `/health` and gateway `/ready` off the public list. An
+omitted or empty `load_balancing.endpoints` denies all public operations.
+Continue to validate requests, permissions, CORS, sizes and queries locally.
+
+Restrict the private listener to its intended callers. For visitor attribution,
+even without security events, trust only the registered `client_ip_header`
+(default `X-Client-IP`) overwritten by the gateway on a verified immediate
+peer path. Read all occurrences and require one numeric IPv4 or IPv6 value.
+Reject forged, duplicate, missing, list-valued or malformed claims before
+attribution. Never use the proxy address as a replacement. Verify the
+observed peers for every gateway candidate and any intervening K3s hop.
+Accept a private HAProxy GET on the health path with the registered Host
+and no visitor header. It must not create a visit or security event.
 
 ## Trusted HTTP source for security events (only when selected)
 
@@ -112,3 +131,4 @@ The BMGeoIP examples contain GeoIP-specific routes, globals and integration code
 8. **GUI only:** visually inspect desktop and narrow/mobile pages for a consistent dark, high-contrast, non-pastel palette; legible panels, tables and forms; saturated primary accents; visible keyboard focus; labeled status; and no clipped essential actions. Verify applicable text and control contrast targets. API-only services skip this check.
 9. **Timestamp displays:** verify zero-padded local `yyyy-mm-dd hh:mm:ss` output, a 24-hour clock, no fractional seconds and the same display timezone in server/browser rendering. Cover UTC inputs, a different browser timezone, local midnight and daylight-saving boundaries; ensure machine timestamps retain their offset and stored precision.
 10. **Security producer only, when selected:** exercise direct and trusted-proxy address extraction, forged/untrusted headers, missing or invalid proxy values, IPv4/IPv6 normalization, request-local context isolation and the installed listener. Business code must only emit a named event, not a source IP or ban request.
+11. **BMCyber only:** verify each declared pair through TLS, denied pairs never reaching the listener, a direct bypass attempt, spoofed and repeated headers, and private health checks during backend failure and recovery.
