@@ -7,6 +7,43 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.5.0] - 2026-12-26 @ 08:16
+
+### Summary
+
+The K3s monitor reports missing drives and continues checking other disks
+after an incomplete SMART response. The website explains how to configure
+and verify each node's inventory.
+
+### Added
+
+- Standalone K3s SMART checks run daily on neuromancer, wintermute, paris,
+  kermit and islands at five-minute intervals from 4:30 to 4:50 PM Toronto time.
+  Each affected host emails its findings through BMSMTP on every run.
+  Healthy runs stay silent.
+- SMART discovery skips empty, zero-byte removable USB card-reader slots
+  while continuing to check inserted media and fixed USB drives.
+- Added BMForge skills for DevLog, graphics, GitHub Pages, Unified Process
+  documentation and testing.
+- Added the BMOps v0.4.2 project skill for infrastructure and delivery requests.
+- Added the BMForge release checkpoint and a BMOps publication recipe for
+  the standalone SMART monitor.
+
+### Changed
+
+- Made the K3s monitor the primary guide, added a diagram of the five daily
+  checks and mail relays, and grouped bare-metal instructions under Legacy.
+- Updated the project’s BMForge manager and existing skills to v0.39.4.
+
+### Fixed
+
+- Moved the K3s termination log outside the read-only host device mount
+  so the runtime can start the checker.
+- Check each node's expected whole-disk IDs against visible drives. Configure
+  the `expected-disks` ConfigMap before rolling out the updated image.
+- Report incomplete SMART readings alongside other findings in the same
+  alert. Added regression tests for inventory, parsing and relay delivery.
+
 ## [2.4.2] - 2026-12-12 @ 17:45
 
 ### Changed

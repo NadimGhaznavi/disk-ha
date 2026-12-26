@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1536 1024" xml:lang="en">
+  <title>Daily SMART checks on K3s</title>
+  <desc>Each CronJob starts a Job for one node. The bm-smart-check pod reads local disk status with lsblk and smartctl. If there are findings it sends one alert to BMSMTP, trying the backup only on an initial network error.</desc>
+  <!-- disk-ha ef239c1: k8s/bm-smart-check.yaml and containers/bm-smart-check/check.py -->
+  <g id="daily-schedule">
+    <rect class="external" x="44" y="232" width="348" height="502" rx="28"/>
+    <use xlink:href="#server" x="186" y="258" width="64" height="64"/>
+    <text x="218" y="369" text-anchor="middle">K3s CronJobs</text>
+    <text class="note" x="218" y="414" text-anchor="middle">Daily · Toronto time</text>
+    <path class="divider" d="M70 446H366"/>
+    <g id="hosts">
+      <text class="label" x="69" y="500">neuromancer</text>
+      <text class="label" x="69" y="550">wintermute</text>
+      <text class="label" x="69" y="600">paris</text>
+      <text class="label" x="69" y="650">kermit</text>
+      <text class="label" x="69" y="700">islands</text>
+    </g>
+    <g text-anchor="end">
+      <text class="accent" x="366" y="500">16:30</text>
+      <text class="accent" x="366" y="550">16:35</text>
+      <text class="accent" x="366" y="600">16:40</text>
+      <text class="accent" x="366" y="650">16:45</text>
+      <text class="accent" x="366" y="700">16:50</text>
+    </g>
+  </g>
+  <g id="selected-node" text-anchor="middle">
+    <rect class="group" x="510" y="192" width="516" height="598" rx="32"/>
+    <text x="768" y="252">Assigned node</text>
+    <rect class="internal" x="554" y="287" width="428" height="194" rx="24"/>
+    <use xlink:href="#code" x="736" y="305" width="64" height="64"/>
+    <text x="768" y="415">bm-smart-check</text>
+    <text class="note" x="768" y="455">One pod per run</text>
+    <rect class="external" x="554" y="626" width="428" height="125" rx="24"/>
+    <text x="768" y="682">Local disks</text>
+    <text class="note" x="768" y="721">Host devices in /dev</text>
+    <path class="link" d="M595 488V616"/>
+    <text class="label" x="768" y="537">lsblk + smartctl</text>
+    <text class="note" x="768" y="588">Device results</text>
+    <path class="return" d="M941 619V491"/>
+  </g>
+  <g id="mail-relays" text-anchor="middle">
+    <rect class="external" x="1144" y="232" width="348" height="502" rx="28"/>
+    <use xlink:href="#message" x="1286" y="258" width="64" height="64"/>
+    <text x="1318" y="369">BMSMTP</text>
+    <text class="note" x="1318" y="414">TLS on port 2465</text>
+    <path class="divider" d="M1170 446H1466"/>
+    <text class="accent" x="1318" y="505">Primary</text>
+    <text x="1318" y="552">wintermute</text>
+    <text class="accent" x="1318" y="633">Backup</text>
+    <text x="1318" y="680">neuromancer</text>
+  </g>
+  <g id="job-and-alert" text-anchor="middle">
+    <path class="link" d="M399 387H544"/>
+    <text class="label" x="451" y="363">Job</text>
+    <path class="link" d="M989 387H1134"/>
+    <text class="label" x="1085" y="363">Alert</text>
+  </g>
+</svg>

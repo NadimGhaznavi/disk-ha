@@ -1,8 +1,13 @@
 ---
-title: Send emails using msmtp with a Gmail account
-author_profile: true
-layout: single
+title: "Legacy email setup with msmtp and Gmail"
+lang: en
+locale: en-US
+language_name: English
+translation_key: disk-ha-msmtp-gmail-setup
+permalink: /pages/msmtp-gmail-setup/
 ---
+
+[Legacy bare-metal guide]({{ site.baseurl }}{% link pages/legacy.md %}) · [K3s monitor]({{ site.baseurl }}{% link pages/k3s-smart-check.md %})
 
 ## Install msmtp
 
@@ -25,7 +30,9 @@ sudo apt install msmtp msmtp-mta ca-certificates
 
 ## Configure msmtp
 
-Create a `.msmtprc` file in your home directory. An example is shown below. Be sure to use **your** email address and password in the file.
+The legacy worker runs as root. Its default mail configuration is
+`/root/.msmtprc`. Use your Gmail address and the app password in the
+example below. Keep the file outside the checkout.
 
 ```sh
 # Set default values for all accounts
@@ -51,12 +58,13 @@ account default : gmail
 ### Secure the msmtp configuration file
 
 ```sh
-chmod 600 ~/.msmtprc
+sudo chown root:root /root/.msmtprc
+sudo chmod 600 /root/.msmtprc
 ```
 
 ## Test
 
-Create a simple email message in a text file (e.g. `/tmp/test-email.txt`):
+Create a test message in `/tmp/test-email.txt`.
 
 ```sh
 Subject: Test email from msmtp
@@ -64,9 +72,12 @@ Subject: Test email from msmtp
 Hello! This email was sent via Gmail using msmtp.
 ```
 
-Send the test email using `msmtp` and your new `~/.msmtprc` file.
+Use your own address to test the worker’s configuration.
 
 ```sh
-cat /tmp/test-email.txt | msmtp your-email@gmail.com
+sudo msmtp --file=/root/.msmtprc your-email@gmail.com < /tmp/test-email.txt
 ```
 
+---
+
+[Documentation index]({{ site.baseurl }}{% link index.md %})
