@@ -75,6 +75,12 @@ uncorrectable sector counts. Timeouts and incomplete SMART data are findings.
 The checker continues to the next disk and groups all problems in one alert.
 It starts no self-tests, mounts no filesystems and performs no mirroring or recovery.
 
+On Kingston `SNS4151S316GD` with firmware `S9FM01.6` and `SNS4151S316G` with
+`S9FM01.1`, the checker logs `SMART 197 raw=1684300900` without sending
+an alert for that reading. Its meaning is unconfirmed. Other positive
+pending counts, offline uncorrectable sectors and independent SMART errors
+still trigger alerts, even on the same SSD.
+
 ## Follow an alert
 
 [![Each scheduled pod checks disks on its own node and sends one message to BMSMTP only when it finds problems.]({{ '/pages/images/k3s-smart.en.svg' | relative_url }})]({{ '/pages/images/k3s-smart.en.svg' | relative_url }})

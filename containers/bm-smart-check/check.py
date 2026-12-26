@@ -12,6 +12,11 @@ RECIPIENT = "nghaznavi@gmail.com"
 TLS_DIR = "/run/relay"
 EXPECTED_DIR = Path("/run/expected-disks")
 BY_ID = Path("/dev/disk/by-id")
+# Limit the unexplained raw 197 exception to the pairs observed in issue #1.
+KINGSTON_197_MODELS = (
+    ("SNS4151S316GD", "S9FM01.6"),
+    ("SNS4151S316G", "S9FM01.1"),
+)
 STATUS_BITS = (
     "command rejected", "device could not be opened", "SMART read incomplete",
     "disk reports failure", "prefailure attribute at threshold",
@@ -73,11 +78,18 @@ def inventory_findings(node, devices):
     return findings
 
 
-def sector_findings(attributes):
+def sector_findings(report):
+    """Return alert reasons and log-only diagnostics for this disk."""
+    attributes = report["ata_smart_attributes"]
     table = attributes.get("table") if isinstance(attributes, dict) else None
     if not isinstance(table, list) or not table:
-        return ["ATA attribute table unavailable"]
+        return ["ATA attribute table unavailable"], []
+    model = report.get("model_name")
+    if isinstance(model, str):
+        model = model.removeprefix("KINGSTON ")
+    firmware = report.get("firmware_version")
     reasons = []
+    diagnostics = []
     for attr in table:
         name = attr.get("name") if isinstance(attr, dict) else None
         if not isinstance(name, str) or not name.strip():
@@ -89,9 +101,13 @@ def sector_findings(attributes):
         count = raw.get("value") if isinstance(raw, dict) else None
         if type(count) is not int or count < 0:
             reasons.append(f"{name} count unavailable")
+        elif (name == "Current_Pending_Sector" and attr.get("id") == 197
+              and count == 0x64646464 and (model, firmware) in KINGSTON_197_MODELS):
+            diagnostics.append(f"Kingston {model} {firmware} SMART 197 raw={count} "
+                               "(vendor encoding unknown)")
         elif count:
             reasons.append(f"{name}={count}")
-    return reasons
+    return reasons, diagnostics
 
 
 def inspect(device):
@@ -112,11 +128,14 @@ def inspect(device):
         reasons.append("overall SMART health unavailable")
     elif not passed and not result.returncode & 8:
         reasons.append("disk reports failure")
-    if "ata_smart_attributes" in report:
-        reasons.extend(sector_findings(report["ata_smart_attributes"]))
     identity = report.get("serial_number")
     if not isinstance(identity, str) or not identity or not identity.isprintable():
         identity = "serial unavailable"
+    if "ata_smart_attributes" in report:
+        sectors, diagnostics = sector_findings(report)
+        reasons.extend(sectors)
+        for diagnostic in diagnostics:
+            print(f"{device} ({identity}): {diagnostic}")
     return f"{device} ({identity}): " + (", ".join(reasons) or "OK"), bool(reasons)
 
 

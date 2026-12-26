@@ -22,6 +22,16 @@ def disk(name, transport="usb", removable=True, size=0):
     return dict(name="/dev/" + name, type="disk", tran=transport, rm=removable, size=size)
 
 
+def kingston(model="KINGSTON SNS4151S316GD", firmware="S9FM01.6"):
+    return {
+        "serial_number": "A", "smart_status": {"passed": True},
+        "model_name": model, "firmware_version": firmware,
+        "ata_smart_attributes": {"table": [
+            {"id": 197, "name": "Current_Pending_Sector", "raw": {"value": 1684300900}},
+        ]},
+    }
+
+
 class SmartCheckTests(unittest.TestCase):
     def setUp(self):
         self.devices = []
@@ -210,6 +220,84 @@ class MonitorRunTests(unittest.TestCase):
         for detail in ("Current_Pending_Sector=3", "Offline_Uncorrectable=2",
                        "SMART read incomplete", "device error log has entries"):
             self.assertIn(detail, body)
+
+    def test_known_kingston_reading_is_logged_without_mail(self):
+        for model, firmware in (("SNS4151S316GD", "S9FM01.6"), ("SNS4151S316G", "S9FM01.1")):
+            for prefix in ("KINGSTON ", ""):
+                with self.subTest(model=prefix + model, firmware=firmware):
+                    report = kingston(prefix + model, firmware)
+                    self.assertEqual(self.check(("first", 0, report), ("second", 0, self.second)), 0)
+                    self.connect.assert_not_called()
+                    self.assertIn("/dev/first (A): OK", self.out.getvalue())
+                    self.assertIn("197 raw=1684300900", self.out.getvalue())
+                    self.assertNotIn("Current_Pending_Sector=", self.out.getvalue())
+
+    def test_kingston_exception_requires_matching_model_and_firmware(self):
+        for model, firmware in (
+            ("KINGSTON SNS4151S316GD", "S9FM01.1"),
+            ("KINGSTON SNS4151S316G", "S9FM01.6"),
+            ("KINGSTON SNS4151S316GD2", "S9FM01.6"),
+            ("OTHER SNS4151S316GD", "S9FM01.6"),
+            (None, "S9FM01.6"), ("KINGSTON SNS4151S316GD", None),
+        ):
+            with self.subTest(model=model, firmware=firmware):
+                report = kingston(model, firmware)
+                self.assertEqual(self.check(("first", 0, report), ("second", 0, self.second)), 1)
+                self.assertIn("Current_Pending_Sector=1684300900", self.alert().get_content())
+
+    def test_kingston_other_readings_still_alert(self):
+        for attr_id, name, count, expected in (
+            (197, "Current_Pending_Sector", 2, "Current_Pending_Sector=2"),
+            (197, "Current_Pending_Sector", 1684300901, "Current_Pending_Sector=1684300901"),
+            (197, "Current_Pending_Sector", None, "Current_Pending_Sector count unavailable"),
+            (None, "Current_Pending_Sector", 1684300900, "Current_Pending_Sector=1684300900"),
+            (197, "Offline_Uncorrectable", 1684300900, "Offline_Uncorrectable=1684300900"),
+            (198, "Offline_Uncorrectable", 1684300900, "Offline_Uncorrectable=1684300900"),
+        ):
+            with self.subTest(attr_id=attr_id, name=name, count=count):
+                report = kingston()
+                report["ata_smart_attributes"]["table"][0].update(
+                    id=attr_id, name=name, raw={"value": count})
+                self.assertEqual(self.check(("first", 0, report), ("second", 0, self.second)), 1)
+                self.assertIn(expected, self.alert().get_content())
+
+    def test_kingston_reading_preserves_independent_errors_on_same_drive(self):
+        failed = kingston()
+        failed["smart_status"]["passed"] = False
+        bad_sector = kingston()
+        bad_sector["ata_smart_attributes"]["table"].append(
+            {"id": 198, "name": "Offline_Uncorrectable", "raw": {"value": 2}})
+        for code, report, expected in (
+            (0, failed, "disk reports failure"),
+            (0, dict(kingston(), smart_status={}), "overall SMART health unavailable"),
+            (4, kingston(), "SMART read incomplete"),
+            (8, kingston(), "disk reports failure"),
+            (64, kingston(), "device error log has entries"),
+            (0, bad_sector, "Offline_Uncorrectable=2"),
+        ):
+            with self.subTest(code=code, expected=expected):
+                self.assertEqual(self.check(("first", code, report), ("second", 0, self.second)), 1)
+                body = self.alert().get_content()
+                self.assertIn(f"/dev/first (A): {expected}", body)
+                self.assertNotIn("1684300900", body)
+                self.assertIn("197 raw=1684300900", self.out.getvalue())
+
+    def test_western_digital_sector_alerts_survive_kingston_in_either_order(self):
+        hdd = dict(self.second, model_name="WDC", ata_smart_attributes={"table": [
+            {"id": 197, "name": "Current_Pending_Sector", "raw": {"value": 2}},
+            {"id": 198, "name": "Offline_Uncorrectable", "raw": {"value": 2}},
+        ]})
+        drives = (("first", 0, kingston()), ("second", 0, hdd))
+        for order in (drives, drives[::-1]):
+            with self.subTest(first=order[0][0]):
+                self.assertEqual(self.check(*order), 1)
+                message = self.alert()
+                self.assertIn("/dev/second", message["Subject"])
+                body = message.get_content()
+                self.assertNotIn("/dev/first", body)
+                self.assertIn("/dev/second (B)", body)
+                self.assertIn("Current_Pending_Sector=2", body)
+                self.assertIn("Offline_Uncorrectable=2", body)
 
     def test_network_failure_uses_backup_with_same_tls_identity(self):
         self.connect.side_effect = [ConnectionRefusedError(), self.relay]
