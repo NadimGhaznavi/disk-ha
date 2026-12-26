@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.5.0] - 2026-12-26 @ 08:16
+
 ### Summary
 
 The K3s monitor reports missing drives and continues checking other disks
